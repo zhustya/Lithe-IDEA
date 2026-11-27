@@ -3,6 +3,7 @@ package workbench
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/1lck/Lithe-IDEA/desktop/internal/core"
@@ -285,4 +286,32 @@ func TestWorkspaceCommitCommitsEveryNestedRepository(t *testing.T) {
 		}
 	}
 	h.settleUntil("reading the committed repositories", func() bool { return p.nestedStagedCount() == 0 })
+}
+
+// Two nested repositories can each have a change at the same relative path, as an auto-generated
+// compile_commands.json in two C/C++ repositories does. Viva keys sibling rows by name, so the
+// Commit window must give a nested repository's change rows a key that also names its repository;
+// keying them by path alone made the two rows siblings with one key and panicked the paint.
+func TestWorkspaceCommitRowsOfDifferentRepositoriesWithTheSamePath(t *testing.T) {
+	parent := newWorkspaceFolder(t, "alpha", "beta")
+	for _, name := range []string{"alpha", "beta"} {
+		path := filepath.Join(parent, name, "compile_commands.json")
+		if err := os.WriteFile(path, []byte("[]\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	h := newHarness(t, &gitKernel{Client: core.NewClient()})
+	h.openWorkspaceFolder(parent)
+	h.click(center(h.button(itemCommit)))
+	h.settleChain()
+
+	rows := 0
+	for _, label := range h.driver.Snapshot().Labels {
+		if strings.TrimSpace(label.Value) == "compile_commands.json" {
+			rows++
+		}
+	}
+	if rows != 2 {
+		t.Fatalf("the Commit window shows %d compile_commands.json rows, want one per repository", rows)
+	}
 }

@@ -31,7 +31,7 @@ func TestVisualWorkspaceRepositories(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, look := range []struct{ theme, language string }{{"dark", "zh-Hans"}, {"light", "en"}} {
-		for _, scene := range []string{"branch-popup", "git-log", "log-roots", "log-choose", "log-merged", "log-more", "commit-groups", "push-commits", "branch-common", "branch-rollback"} {
+		for _, scene := range []string{"branch-popup", "git-log", "log-roots", "log-choose", "log-merged", "log-more", "commit-groups", "commit-duplicate-path", "push-commits", "branch-common", "branch-rollback"} {
 			t.Run(scene+"-"+look.theme, func(t *testing.T) {
 				// Fixed dates, so the merged log interleaves the two repositories the same way
 				// on every run.
@@ -126,7 +126,19 @@ func TestVisualWorkspaceRepositories(t *testing.T) {
 					case "log-more":
 						h.click(center(h.hitLabeled(i18n.Shared(h.app.language(), "git.log.toolbar.moreActions"))))
 					}
-				case "commit-groups":
+				case "commit-groups", "commit-duplicate-path":
+					if scene == "commit-duplicate-path" {
+						// Two repositories with the same relative change path used to give two
+						// sibling commit rows one Viva key and panic the paint.
+						for _, name := range []string{"backend", "frontend"} {
+							path := filepath.Join(parent, name, "compile_commands.json")
+							if err := os.WriteFile(path, []byte("[]\n"), 0o600); err != nil {
+								t.Fatal(err)
+							}
+						}
+						h.app.refreshChanges(p)
+						h.settleChain()
+					}
 					h.click(center(h.button(itemCommit)))
 				case "push-commits":
 					// backend's remote lacks its last commits, frontend publishes a new branch,

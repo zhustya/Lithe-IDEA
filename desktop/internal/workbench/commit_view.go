@@ -178,7 +178,7 @@ func (a *App) drawCommitChanges(c ui.C, p *project) ui.Box {
 // drawCommitChange declares the row of one change of the project's repository, indent from the
 // left.
 func (a *App) drawCommitChange(c ui.C, p *project, change core.GitChange, indent float32) {
-	toggled, opened, clicked, mods := a.drawChangeRow(c, change, p.commit.busy, p.lists.selected[change.Path], indent, func(rowC ui.C) func(*ui.MenuItems) {
+	toggled, opened, clicked, mods := a.drawChangeRow(c, change, change.Path, p.commit.busy, p.lists.selected[change.Path], indent, func(rowC ui.C) func(*ui.MenuItems) {
 		return a.changeMenuItems(rowC, p, change)
 	})
 	if clicked && !toggled {
@@ -237,8 +237,10 @@ func (a *App) treeCheckbox(c ui.C, value *bool, label string) ui.Box {
 
 // drawChangeRow declares the row of one change: its checkbox, its icon, its name and folder,
 // and whether it is staged, indent from the left, with the context menu menu builds. It reports a
-// click on the checkbox and a double click on the row.
-func (a *App) drawChangeRow(c ui.C, change core.GitChange, busy, selected bool, indent float32, menu func(ui.C) func(*ui.MenuItems)) (toggled, opened, clicked bool, mods gfx.Modifiers) {
+// click on the checkbox and a double click on the row. key names the row among its siblings; a
+// caller that draws changes of several repositories in one list must qualify it with the
+// repository, because two repositories can hold a change at the same path.
+func (a *App) drawChangeRow(c ui.C, change core.GitChange, key string, busy, selected bool, indent float32, menu func(ui.C) func(*ui.MenuItems)) (toggled, opened, clicked bool, mods gfx.Modifiers) {
 	t := a.text.Commit
 	state, label := t.UnstagedState, t.StageFile(change.Path)
 	switch {
@@ -253,7 +255,7 @@ func (a *App) drawChangeRow(c ui.C, change core.GitChange, busy, selected bool, 
 	if change.OriginalPath != "" && change.OriginalPath != change.Path {
 		name = path.Base(change.OriginalPath) + " → " + name
 	}
-	rowC := c.Key(change.Path)
+	rowC := c.Key(key)
 	row := ui.Row(rowC).Height(logItemHeight).FillWidth().Shrink(0).Items(ui.Center).Gap(changeTreeGap).
 		PadSides(0, 8, 0, indent).Hover(ui.Look{}.Background(a.colors.Hover)).
 		HitWith(ui.ID(rowC), change.Path, gfx.HitOptions{Cursor: gfx.PointerCursorHand})

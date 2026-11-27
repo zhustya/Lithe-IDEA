@@ -98,7 +98,11 @@ func (a *App) drawRepositoryGroup(c ui.C, p *project, group core.WorkspaceChange
 			a.drawCommitChange(rc, p, change, indent)
 			continue
 		}
-		toggled, _, _, _ := a.drawChangeRow(rc, change, busy, false, indent, func(ui.C) func(*ui.MenuItems) {
+		// Viva keys rows among their siblings: the group's rows share the Scroll with every
+		// other group, so a path alone is not unique when two repositories changed the same
+		// file. Prefix with the repository without colliding with the "nested/" group headers.
+		key := "nested-change/" + id + "/" + change.Path
+		toggled, _, _, _ := a.drawChangeRow(rc, change, key, busy, false, indent, func(ui.C) func(*ui.MenuItems) {
 			return func(*ui.MenuItems) {}
 		})
 		if toggled && repo != nil {
