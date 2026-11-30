@@ -323,7 +323,6 @@ func (a *App) overlays(c ui.C) {
 		a.navigationPopup(c)
 		a.semanticPopups(c)
 	}
-	a.pluginPromptView(c)
 	a.credentialImportView(c)
 	a.legacyImportView(c)
 	if p := a.project; p != nil {
@@ -349,6 +348,9 @@ func (a *App) overlays(c ui.C) {
 	a.newProjectModal(c)
 	// The update dialog shows on the welcome screen as on a project, over whatever is open.
 	a.updateDialog(c)
+	// A plugin prompt holds up the operation that asked it. Installing an update closes the
+	// project's terminals, so its question has to be over the update dialog that started it.
+	a.pluginPromptView(c)
 	// A Git question holds up the operation that asked it, which may have any dialog open, so
 	// it shows over all of them.
 	a.gitAuthDialog(c)

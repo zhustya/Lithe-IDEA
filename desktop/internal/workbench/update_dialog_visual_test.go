@@ -10,6 +10,7 @@ import (
 
 	"github.com/1lck/Lithe-IDEA/desktop/internal/buildinfo"
 	"github.com/1lck/Lithe-IDEA/desktop/internal/core"
+	"github.com/1lck/Lithe-IDEA/desktop/internal/pluginservice"
 	"github.com/1lck/Lithe-IDEA/desktop/internal/settingswindow"
 	"github.com/1lck/Lithe-IDEA/desktop/internal/store"
 	"github.com/vivaui/viva/app"
@@ -42,7 +43,7 @@ func TestVisualUpdateDialog(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, scene := range []struct{ theme, language string }{{"dark", "zh-CN"}, {"light", "en-US"}} {
-		for _, state := range []string{"welcome", "available", "downloading", "ready", "autobuild"} {
+		for _, state := range []string{"welcome", "available", "downloading", "ready", "autobuild", "prompt"} {
 			name := "updates-" + state + "-" + scene.theme + "-" + scene.language
 			t.Run(name, func(t *testing.T) {
 				h, session := visualUpdateHarness(t, scene.theme, scene.language, state)
@@ -62,6 +63,17 @@ func TestVisualUpdateDialog(t *testing.T) {
 					a.changeUpdate(func(s *settingswindow.UpdateStatus) { s.Progress = 0.62 })
 				case "ready":
 					a.changeUpdate(func(s *settingswindow.UpdateStatus) { s.Ready = true })
+				case "prompt":
+					// Installing asks about a busy terminal while the update dialog is still up.
+					ctx, cancel := context.WithCancel(context.Background())
+					t.Cleanup(cancel)
+					go func() {
+						_, _ = (pluginWorkbench{app: a}).Prompt(ctx, pluginservice.PromptRequest{
+							PluginID: "p", Text: "A terminal is still running a build. Close it to restart?",
+							Actions: []string{"Cancel", "Close and restart"},
+						})
+					}()
+					h.await("the terminal question", func() bool { return len(a.prompts.queue) > 0 })
 				}
 				h.settle()
 				if err := session.Screenshot(filepath.Join(out, name+".png")); err != nil {

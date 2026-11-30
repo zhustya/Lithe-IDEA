@@ -51,6 +51,37 @@ func TestPluginPromptEscapeDismissesIt(t *testing.T) {
 	}
 }
 
+// A question that appears while the update dialog is open has to be the dialog the user can
+// answer: installing an update closes the project's terminals, which asks about a busy one
+// while the update dialog is still on screen. Painting the update dialog last used to put it
+// over that question, so its buttons could not be clicked.
+func TestPluginPromptShowsOverTheUpdateDialog(t *testing.T) {
+	h, _ := availableHarness(t, &updateFeedSpec{version: "0.8.0"})
+	a := h.app
+	a.showUpdateDialog(surfaceButton)
+	h.settle()
+	answers := askInBackground(t, h, pluginservice.PromptRequest{PluginID: "p", Text: "close the busy terminal?", Actions: []string{"No", "Yes"}})
+	if !h.controlNamed(h.shared("desktop.updates.dialog.later")) || !h.controlNamed("Yes") {
+		t.Fatal("the update dialog or the prompt is missing")
+	}
+	h.clickNamed("Yes")
+	var answer *int
+	h.await("the prompt over the update dialog answered", func() bool {
+		select {
+		case answer = <-answers:
+			return true
+		default:
+			return false
+		}
+	})
+	if answer == nil || *answer != 1 {
+		t.Fatalf("the prompt's Yes was not clickable over the update dialog: %v", answer)
+	}
+	if !a.updates.dialog {
+		t.Fatal("answering the prompt closed the update dialog")
+	}
+}
+
 func TestNoticeIsShownAsAToast(t *testing.T) {
 	h := newHarnessWithLanguages(t, &testKernel{Client: core.NewClient()}, []string{"en-US"})
 	h.app.notify("Something to know")
